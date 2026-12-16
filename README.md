@@ -107,17 +107,6 @@ hand. On the right `least_stress`'s method chose them, at 2 GPa plastic and the 
 | The same inset everywhere | 170 cm³ | 4.06 MPa | 5.8 mm |
 | Optimized (right) | 170 cm³ | 2.10 MPa | 3.9 mm |
 
-The hand-graded arm was shaped to look good, so the even arm is the fairer comparison: half the stress with the same
-material.
-
-## More parts
-
-The stresses are solved on the full perforated meshes, with insets graded by hand. Click for the video.
-
-| | | |
-|---|---|---|
-| [![Rover wheel](media/rover.jpg)](media/rover.mp4) | [![Robot gripper](media/robot_arm.jpg)](media/robot_arm.mp4) | [![Front wing](media/f1.jpg)](media/f1.mp4) |
-
 ## Limits
 
 - This is the compressed, released version of the original code, intended for a minimal setup. The original's interactive
@@ -128,8 +117,6 @@ The stresses are solved on the full perforated meshes, with insets graded by han
   real part.
 - The optimizer serves the one load or motion it is given.
 - The material is linear elastic. There is no plasticity, failure or contact.
-- The wheel's contact with the rock was solved by a separate script and had not fully settled, so its picture is
-  approximate.
 - The C++ version perforates and solves. Optimization is only in Python.
 - Very thin insets can be below what a printer can make. `perforate(..., absolute=True)` takes the strut width instead.
 
