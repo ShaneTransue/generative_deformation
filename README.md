@@ -117,8 +117,8 @@ for the video.
 
 | | |
 |---|---|
-| [![Rover wheel](media/rover.webp)](media/rover.mp4) | [![Robot gripper](media/robot_arm.webp)](media/robot_arm.mp4) |
-| [![Drone arm](media/drone_optimized.webp)](media/drone_optimized.mp4) | [![Front wing](media/f1.webp)](media/f1.mp4) |
+| [![Rover wheel](media/rover.jpg)](media/rover.mp4) | [![Robot gripper](media/robot_arm.jpg)](media/robot_arm.mp4) |
+| [![Drone arm](media/drone_optimized.jpg)](media/drone_optimized.mp4) | [![Front wing](media/f1.jpg)](media/f1.mp4) |
 
 ## Limits
 
