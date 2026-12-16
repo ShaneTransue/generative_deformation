@@ -120,8 +120,6 @@ for the video.
 | [![Rover wheel](media/rover.webp)](media/rover.mp4) | [![Robot gripper](media/robot_arm.webp)](media/robot_arm.mp4) |
 | [![Drone arm](media/drone_optimized.webp)](media/drone_optimized.mp4) | [![Front wing](media/f1.webp)](media/f1.mp4) |
 
-![Rover wheel on a rock](media/rover.jpg)
-
 ## Limits
 
 - This is the compressed, released version of the original code, intended for a minimal setup. The original's interactive
