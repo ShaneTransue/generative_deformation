@@ -15,7 +15,13 @@ rapid-prototyping of elastic 3D prints.
 
 ![Three perforated bars twisted a quarter turn each way, colored by von Mises stress](media/rotation_three.webp)
 
-This is a small implementation of the method in *Generative Deformation: Procedural Perforation for Elastic Structures*.
+*Homogeneous insets (left) and two heterogeneous inset patterns (center, right), with one end of each bar rotated a
+quarter turn in both directions. Elements are colored by von Mises stress, and the value below each bar is its 99th
+percentile.*
+
+This small library provides a lightweight implementation of the method in *Generative Deformation: Procedural Perforation
+for Elastic Structures* for automated tetrahedral mesh perforation. The included Python version includes the optimization
+code for distributing heterogeneous inset values for prescribed deformation behaviors.
 
 | | Needs | What it has |
 |---|---|---|
@@ -23,6 +29,10 @@ This is a small implementation of the method in *Generative Deformation: Procedu
 | [`cpp/`](cpp) | a C++17 compiler | perforation and solver, header only |
 
 ## Python
+
+The Python implementation provides the complete process: a volumetric mesh is perforated, simulated using FEA, and
+exported as a 3D printable surface mesh. Inset values are provided as a single value for a homogeneous structure, or as
+one value per tetrahedron for a heterogeneous structure.
 
 ```python
 import numpy as np
@@ -41,6 +51,10 @@ shape = body.equilibrium(force)
 stress = body.von_mises(shape)                           # one per piece
 ```
 
+Two examples are included. The first reduces the stress within a bar that supports a weight at its free end, and the
+second generates a bar that adheres to a prescribed bend within its middle section. Both export the resulting surface
+meshes for printing.
+
 ```
 cd python
 pip install -r requirements.txt
@@ -51,7 +65,8 @@ pytest
 
 ## C++
 
-Add `cpp/include` to the include path.
+The C++ implementation provides the perforation algorithm and the FEA simulation as a header-only library with no
+external dependencies. It is integrated into an existing project by adding `cpp/include` to the include path.
 
 ```cpp
 #include <perforation/perforation.h>
@@ -65,7 +80,8 @@ Perforator::perforate(bar, RealArray(bar.tetrahedra.size(), 0.4), part);
 MeshFile::writeObj("part.obj", part.nodes, part.surface);
 ```
 
-[`cpp/example/bar.cpp`](cpp/example/bar.cpp) goes on to load the bar and read its stresses.
+The complete example in [`cpp/example/bar.cpp`](cpp/example/bar.cpp) extends this process to simulate the perforated bar
+under an applied load and evaluate the resulting von Mises stress. The example and the tests are built using CMake.
 
 ```
 cmake -S cpp -B build
@@ -73,33 +89,61 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-## How it works
+## Method
 
-**Windows.** Each face is inset towards its incenter by a fraction: near 0 leaves thin struts, and 1 closes the face.
-The material around the four windows of a tetrahedron is always the same 22 smaller tetrahedra, 4 at the corners and 18
-along the edges. Two neighbors share one window, sized by the mean of their insets, so the pieces always fit together.
+### Volumetric Perforation
 
-**Solver.** Co-rotational finite elements: each piece is linear elastic in a frame that turns with it. `equilibrium`
-finds the shape at rest under a load, and `step` moves the body forward in time with implicit (backward Euler) steps.
+The perforation of a volumetric mesh is derived from a simple inset operation that is applied to each triangular face of
+every tetrahedron. Each face is inset towards its incenter by a value within [0, 1], where values near 0 generate thin
+members and a value of 1 results in a solid face. The remaining material of each perforated tetrahedron is then
+decomposed into 22 micro-tetrahedra: 4 corner elements, and 6 edge elements composed of 3 micro-tetrahedra each.
+
+Where neighboring tetrahedra have different inset values, the interface between them uses the mean of both values. This
+ensures that the elements on both sides of the interface align, and that the result forms a cohesive mesh. The same set
+of nodes therefore defines both the simulation mesh and the closed surface mesh that is used for 3D printing.
+
+### Finite Element Analysis
+
+Elastic deformations are simulated using a co-rotational finite element formulation, in which each element is linear
+elastic within a local frame that follows its rotation. This allows for large rotations without introducing artificial
+stress. The `equilibrium` function obtains the static deformation of a structure under an applied load, and the `step`
+function provides dynamic simulation through implicit (backward Euler) integration. The von Mises stress of each element
+is then used to evaluate the structure.
 
 ![One bar twisted a quarter turn each way](media/rotation_one.webp)
 
-**Choosing the insets for a load.** `least_stress` keeps the amount of material and moves it to where it lowers the peak
-stress. The window corners move linearly with the insets, so the derivative goes through the whole solve exactly.
+### Stress-Based Optimization
 
-**Choosing the insets for a motion.** Say where the clamp, the grip and the surface between them should go. With the
-deformation gradient F known, the balance of forces Div(k P(F)) = 0 becomes a linear equation for the stiffness k, and so
-for the insets. `fit_motion` starts from its solution and refines it on the perforated part. There are two kinds of design:
+Given an applied load, `least_stress` redistributes a fixed amount of material to reduce the peak stress within the
+structure. The inset values of all elements are adjusted using the gradient of the stress with respect to each inset.
+Since the nodes generated by the perforation move linearly with the inset values, this gradient is evaluated exactly
+through the complete simulation of the perforated mesh.
 
-- `SymmetricDesign` varies the few values of a pattern, so the part stays about equally stiff in every direction.
-- `DirectedDesign` varies every tetrahedron. It follows the motion more closely, and leaves other directions to chance.
+### Prescribed Deformation Behaviors
 
-## A drone arm
+Given a prescribed deformation, `fit_motion` generates the inset values that promote this behavior. The objective is
+defined by the displacement of the constrained ends of the structure and of the surface between them. Since the
+deformation gradient F is known, the equilibrium condition Div(k P(F)) = 0 is reduced to a linear partial differential
+equation for the stiffness distribution k, which provides the initial inset values. These are then refined through
+simulation of the perforated mesh. Two classes of design are provided:
 
-The arm carries 20 N of thrust while its guard is knocked from the side with 30 N. On the left its insets were graded by
-hand. On the right `least_stress`'s method chose them, at 2 GPa plastic and the same color scale.
+- `SymmetricDesign` controls a small set of values within a symmetric pattern. This maintains a similar stiffness in all
+  directions.
+- `DirectedDesign` controls the inset value of every tetrahedron. This adheres more closely to the prescribed
+  deformation, but does not control how the structure behaves in other directions.
+
+## Drone Arm
+
+To illustrate how the distribution of inset values influences the stress within a functional part, the method is applied
+to the arm of a drone. The arm is subject to 20 N of thrust and a 30 N lateral impact on its guard, using a plastic
+material with a stiffness of 2 GPa. The inset values are defined by a manually specified gradient (left), and by the
+stress-based optimization (right). Both results use the same color scale, and the figure links to an animation of the
+optimized arm.
 
 [![The drone arm before and after](media/drone_before_after.jpg)](media/drone_optimized.mp4)
+
+The following table compares both results to a homogeneous structure under the same load. Stress is reported as the 99th
+percentile of the von Mises stress over all elements.
 
 | Arm | Material | 99% of the stress is below | Largest movement |
 |---|---|---|---|
@@ -107,18 +151,20 @@ hand. On the right `least_stress`'s method chose them, at 2 GPa plastic and the 
 | The same inset everywhere | 170 cm³ | 4.06 MPa | 5.8 mm |
 | Optimized (right) | 170 cm³ | 2.10 MPa | 3.9 mm |
 
-## Limits
+## Limitations
 
-- This is the compressed, released version of the original code, intended for a minimal setup. The original's interactive
-  design application is not included.
-- **Struts are one piece thick, which makes them too stiff.** With pieces half the size, the bar in `example_bar.py`
-  bends 27% more and 99% of its stress is below a value 35% higher. Comparisons hold up better: optimizing lowers that
-  stress by 29% with the normal pieces and by 27% with the smaller ones. Use the numbers to compare designs, and test a
-  real part.
-- The optimizer serves the one load or motion it is given.
-- The material is linear elastic. There is no plasticity, failure or contact.
-- The C++ version perforates and solves. Optimization is only in Python.
-- Very thin insets can be below what a printer can make. `perforate(..., absolute=True)` takes the strut width instead.
+- This is the compressed, released version of the original code, intended for a minimal setup. The interactive design
+  application of the original is not included.
+- **The simulation overestimates stiffness.** Each member of the perforated structure is only one element thick. When the
+  elements of the bar in `example_bar.py` are refined to half of their size, its deflection increases by 27% and its 99th
+  percentile stress by 35%. Relative comparisons between designs are more reliable: the optimization reduces this stress
+  by 29% using the original elements, and by 27% using the refined elements. Final designs should be verified through
+  physical testing.
+- The optimization considers a single applied load or a single prescribed deformation.
+- The material model is linear elastic, and does not include plasticity, failure, or contact.
+- The C++ implementation provides perforation and simulation. The optimization is only available in Python.
+- Small inset values can generate members that are thinner than the resolution of a consumer-level printer. The thickness
+  can instead be specified in the units of the mesh using `perforate(..., absolute=True)`.
 
 ## License
 
