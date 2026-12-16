@@ -124,6 +124,8 @@ for the video.
 
 ## Limits
 
+- This is the compressed, released version of the original code, intended for a minimal setup. The original's interactive
+  design application is not included.
 - **Struts are one piece thick, which makes them too stiff.** With pieces half the size, the bar in `example_bar.py`
   bends 27% more and 99% of its stress is below a value 35% higher. Comparisons hold up better: optimizing lowers that
   stress by 29% with the normal pieces and by 27% with the smaller ones. Use the numbers to compare designs, and test a
