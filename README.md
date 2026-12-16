@@ -99,7 +99,7 @@ for the insets. `fit_motion` starts from its solution and refines it on the perf
 The arm carries 20 N of thrust while its guard is knocked from the side with 30 N. On the left its insets were graded by
 hand. On the right `least_stress`'s method chose them, at 2 GPa plastic and the same color scale.
 
-![The drone arm before and after](media/drone_before_after.jpg)
+[![The drone arm before and after](media/drone_before_after.jpg)](media/drone_optimized.mp4)
 
 | Arm | Material | 99% of the stress is below | Largest movement |
 |---|---|---|---|
@@ -112,13 +112,11 @@ material.
 
 ## More parts
 
-The stresses are solved on the full perforated meshes. Except for the drone arm, the insets were graded by hand. Click
-for the video.
+The stresses are solved on the full perforated meshes, with insets graded by hand. Click for the video.
 
-| | |
-|---|---|
-| [![Rover wheel](media/rover.jpg)](media/rover.mp4) | [![Robot gripper](media/robot_arm.jpg)](media/robot_arm.mp4) |
-| [![Drone arm](media/drone_optimized.jpg)](media/drone_optimized.mp4) | [![Front wing](media/f1.jpg)](media/f1.mp4) |
+| | | |
+|---|---|---|
+| [![Rover wheel](media/rover.jpg)](media/rover.mp4) | [![Robot gripper](media/robot_arm.jpg)](media/robot_arm.mp4) | [![Front wing](media/f1.jpg)](media/f1.mp4) |
 
 ## Limits
 
