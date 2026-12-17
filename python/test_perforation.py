@@ -76,6 +76,25 @@ def test_least_stress_with_the_same_material():
     assert np.isclose(after[0].volume.sum(), before[0].volume.sum(), rtol=1e-6)
 
 
+def test_least_stress_can_be_even_and_save_material():
+    nodes, tets, _, force, clamped = bar()
+    inset = np.full(len(tets), 0.45)
+    inset[:10] = 1  # solid pieces stay solid
+    rough = least_stress(nodes, tets, inset, force, clamped, iterations=6, **SOFT)
+    even = least_stress(nodes, tets, inset, force, clamped, iterations=6, evenness=1, saving=0.1, **SOFT)
+    before, after = solve(nodes, tets, inset, force, clamped), solve(nodes, tets, even, force, clamped)
+    assert np.isclose(after[0].volume.sum(), 0.9 * before[0].volume.sum(), rtol=1e-6)
+    assert (even[:10] == 1).all() and even[10:].min() >= 0.15 - 1e-9 and even[10:].max() <= 0.9 + 1e-9
+    assert peak_stress(*after) < peak_stress(*before)
+    one, two = unique_faces(tets)[2].T
+    calm = (nodes[tets].mean(axis=1)[:, 0] > 0.6)  # the load is light toward the tip
+    pairs = (one != two) & calm[one] & calm[two]
+    unlike = lambda inset: np.sqrt(((inset[one] - inset[two])[pairs] ** 2).mean())
+    assert unlike(even) < 0.7 * unlike(rough)
+    with pytest.raises(ValueError):
+        least_stress(nodes, tets, inset, force, clamped, saving=0.95, **SOFT)
+
+
 @pytest.mark.parametrize("name", PATTERNS)
 def test_patterns_cover_the_bar(name):
     nodes, tets = box((4, 2, 2), (8, 4, 4))

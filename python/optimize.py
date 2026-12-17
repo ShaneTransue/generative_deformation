@@ -1,6 +1,6 @@
 """Choosing the insets: for a load, or for a motion.
 
-least_stress   The load is given. Moves a fixed amount of material to where it lowers the peak stress.
+least_stress   The load is given. Moves a given amount of material to where it lowers the peak stress.
 fit_motion     The motion is given: where a clamp, a grip and the surface between them should go. With the
                deformation gradient F known, the balance of forces Div(k P(F)) = 0 is a linear PDE in the
                stiffness k, and so in the insets. Its solution is refined on the perforated object itself.
@@ -100,19 +100,43 @@ def stress_gradient(body, x):
     return body.scatter(np.einsum("eij,eaj->eai", by_rest, body.grad))
 
 
-def least_stress(nodes, tets, inset, force, clamped, low=0.15, high=0.9, iterations=20, **material):
-    """Improve insets for a load, keeping the amount of material.
+def evening(tets, size, free, stress, evenness=1.0):
+    """A matrix that blends each free inset with those of its face neighbors, by size. Where the stress is low
+    the choice of inset hardly matters, and neighbors would otherwise drift to opposite limits.
+
+    stress      one value per tetrahedron. The blend is full below a quarter of the highest and gone above 0.6 of it
+    evenness    how strong the full blend is, from 0 to 1
+    """
+    one, two = unique_faces(tets)[2].T
+    inside = (one != two) & free[one] & free[two]
+    one, two, all = one[inside], two[inside], np.arange(len(tets))
+    near = sparse.csr_matrix((np.concatenate([size[two], size[one], size]),
+                              (np.concatenate([one, two, all]), np.concatenate([two, one, all]))))
+    near = sparse.diags(1 / np.asarray(near.sum(axis=1)).ravel()) @ near
+    stress = near @ (near @ stress)
+    t = np.clip((stress / stress[free].max() - 0.25) / 0.35, 0, 1)
+    share = np.where(free, evenness * (1 - t * t * (3 - 2 * t)), 0)
+    return (sparse.diags(share) @ near + sparse.diags(1 - share)).tocsr()
+
+
+def least_stress(nodes, tets, inset, force, clamped, low=0.15, high=0.9, iterations=20, evenness=0.0, saving=0.0,
+                 **material):
+    """Improve insets for a load, keeping the amount of material or saving a share of it.
 
     inset     starting insets, one or one per tetrahedron. Those at 1 are solid and stay so.
     force     load on each input node, (n, 3)
     clamped   input nodes that do not move
+    evenness  how alike neighboring insets are kept where the stress is low, from 0 to 1
+    saving    share of the starting material to leave out, such as 0.1. The optimizer decides where
     material  young, poisson and density, passed to Body
     """
     inset = np.broadcast_to(np.asarray(inset, float), len(tets)).copy()
     free = inset < 1
     inset[free] = np.clip(inset[free], low, high)
     design = Design(nodes, tets, inset)
-    budget = design.volume(inset)
+    budget = design.volume(inset) * (1 - saving)
+    if saving and design.volume(np.where(free, low, inset)) > budget:
+        raise ValueError("that much material cannot be saved with insets of at least low")
     load = np.zeros_like(design.mesh.nodes)
     load[:len(nodes)] = force
 
@@ -123,31 +147,40 @@ def least_stress(nodes, tets, inset, force, clamped, low=0.15, high=0.9, iterati
         return body, x, peak_stress(body, x)
 
     body, x, stress = state = solve(inset)
+    values, blend = inset, sparse.identity(len(tets), format="csr")  # inset = blend @ values
+    if evenness or saving:
+        if evenness:
+            parent, size = design.mesh.parent, volumes(nodes, orient(nodes, tets))
+            each = np.bincount(parent, body.volume * body.von_mises(x)) / np.bincount(parent, body.volume)
+            blend = evening(tets, size, free, each, evenness)
+        start = lambda level: np.where(free, np.clip(inset + level, low, high), inset)
+        values = start(design.spend(lambda level: blend @ start(level), budget))
+        body, x, stress = state = solve(blend @ values, state)
     move = 0.1
     for _ in range(iterations):
-        gradient = design.pull_back(stress_gradient(body, x))
-        cost = design.pull_back(body.scatter(body.volume[:, None, None] * body.grad))
+        gradient = blend.T @ design.pull_back(stress_gradient(body, x))
+        cost = blend.T @ design.pull_back(body.scatter(body.volume[:, None, None] * body.grad))
         free &= cost > 0
-        gain = np.zeros(len(inset))
+        gain = np.zeros(len(values))
         gain[free] = -gradient[free] / cost[free]  # improvement per unit of material added
         gain[free] = (gain[free] - np.median(gain[free])) / max(gain[free].std(), 1e-30)
 
         while True:
             def moved(level):
                 change = np.where(free, move * np.clip(gain + level, -1, 1), 0)
-                return np.where(free, np.clip(inset + change, low, high), inset)
+                return np.where(free, np.clip(values + change, low, high), values)
 
-            trial = moved(design.spend(moved, budget))
-            candidate = solve(trial, state)
+            trial = moved(design.spend(lambda level: blend @ moved(level), budget))
+            candidate = solve(blend @ trial, state)
             if candidate[2] < stress:
                 break
             move /= 2
             if move < 1e-3:
-                return inset
-        inset, state = trial, candidate
+                return blend @ values
+        values, state = trial, candidate
         body, x, stress = state
         move = min(move * 1.5, 0.1)
-    return inset
+    return blend @ values
 
 
 # For a motion -------------------------------------------------------------------
