@@ -151,22 +151,22 @@ simulation of the perforated mesh. Two classes of design are provided:
 
 To illustrate how the distribution of inset values influences the stress within a functional part, the method is applied
 to the arm of a drone. The arm is fixed to the body, and its motor mount is subject to 25 N of thrust and the 0.3 N·m
-reaction torque of the propeller (yellow arrows), using a plastic material with a stiffness of 2 GPa. The inset values
-are defined by a manually specified gradient (left), and by the stress-based optimization (right), which uses an
-`evenness` of 1 and a `saving` of 0.1. Both results use the same color scale, and the figure links to an animation of
+reaction torque of the propeller (yellow arrows), using a plastic material with a stiffness of 2 GPa. The homogeneous
+arm uses an inset value of 0.5 for every element (left). The stress-based optimization starts from this arm, and generates
+heterogeneous inset values (right) using an `evenness` of 1 and a `saving` of 0.1. Both results use the same color scale, and the figure links to an animation of
 the optimized arm under varying thrust, where the deformation is shown 5 times larger.
 
 [![The drone arm before and after](media/drone_before_after.jpg)](media/drone_optimized.mp4)
 
-The following table compares both results to a homogeneous structure under the same load. Stress is reported as the 99th
-percentile of the von Mises stress over all elements. The optimized arm uses 10% less material than the homogeneous arm,
+The following table compares both results under the same load. Stress is reported as the 99th percentile of the von Mises
+stress over all elements. The optimized arm uses 10% less material than the homogeneous arm,
 and reduces this stress by 57%. Since the guard supports little of this load, its inset values are reduced the most; an
-impact on the guard is not considered.
+impact on the guard is not considered. Compared to a solid arm, the optimized arm uses 66% less material, while its stress
+is approximately 20 to 25% higher when both are simulated using refined elements.
 
 | Arm | Material | 99% of the stress is below | Largest movement |
 |---|---|---|---|
-| Graded by hand (left) | 245 cm³ | 5.97 MPa | 8.2 mm |
-| The same inset everywhere | 170 cm³ | 3.99 MPa | 7.6 mm |
+| Homogeneous (left) | 170 cm³ | 3.99 MPa | 7.6 mm |
 | Optimized (right) | 153 cm³ | 1.73 MPa | 3.9 mm |
 
 ## Limitations
